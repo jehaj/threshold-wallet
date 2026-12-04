@@ -25,7 +25,6 @@ pub fn tagged_sha256_hash(name: &str, x: &[u8]) -> [u8; 32] {
 }
 
 pub fn challenge_hash(x: &[u8]) -> [u8; 32] {
-    // TODO is this the correct name ???
     tagged_sha256_hash("BIP0340/challenge", x)
 }
 

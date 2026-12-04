@@ -24,6 +24,77 @@ fn sign_then_verify() {
 }
 
 #[test]
+fn sign_then_verify_another() {
+    // Given a Toy Schnorr group: q = 17 divides p - 1 = 102, and g = 2^6 mod 103 has order q.
+    let p = ProtocolParams::new(
+        BigUint::from(103u32),
+        BigUint::from(17u32),
+        BigUint::from(64u32),
+        sha256_hash,
+    );
+    let m = BigUint::from(42u32);
+    let m_prime = BigUint::from(43u32);
+
+    let (sig, pk) = sign(p.clone(), m);
+
+    // then it fails on another message
+    assert!(!verify(pk, p, sig, m_prime));
+}
+
+#[test]
+fn sign_then_verify_modified_signature() {
+    // Given a Toy Schnorr group: q = 17 divides p - 1 = 102, and g = 2^6 mod 103 has order q.
+    let p = ProtocolParams::new(
+        BigUint::from(103u32),
+        BigUint::from(17u32),
+        BigUint::from(64u32),
+        sha256_hash,
+    );
+    let m = BigUint::from(42u32);
+    let (sig, pk) = sign(p.clone(), m.clone());
+
+    // when the z component is modified
+    let (e, z) = sig;
+    let sig_prime = (e.clone(), z + 1u32);
+
+    // then it fails
+    assert!(!verify(pk, p, sig_prime, m));
+}
+
+#[test]
+fn sign_then_verify_wrong_public_key() {
+    // Given a Toy Schnorr group: q = 17 divides p - 1 = 102, and g = 2^6 mod 103 has order q.
+    let p = ProtocolParams::new(
+        BigUint::from(103u32),
+        BigUint::from(17u32),
+        BigUint::from(64u32),
+        sha256_hash,
+    );
+    let m = BigUint::from(42u32);
+    let (sig, _pk1) = sign(p.clone(), m.clone());
+    let (_sig2, pk2) = sign(p.clone(), m.clone());
+
+    // then it fails
+    assert!(!verify(pk2, p, sig, m));
+}
+
+#[test]
+fn multiple_signs_are_different() {
+    // Given a Toy Schnorr group: q = 17 divides p - 1 = 102, and g = 2^6 mod 103 has order q.
+    let p = ProtocolParams::new(
+        BigUint::from(103u32),
+        BigUint::from(17u32),
+        BigUint::from(64u32),
+        sha256_hash,
+    );
+    let m = BigUint::from(42u32);
+    let (sig1, _pk1) = sign(p.clone(), m.clone());
+    let (sig2, _pk2) = sign(p, m);
+
+    assert_ne!(sig1, sig2);
+}
+
+#[test]
 #[should_panic]
 fn mismatched_messages_between_parties() {
     // q = 4294962299 divides p - 1 = 8589924598, and g = 4 has order q mod p.
