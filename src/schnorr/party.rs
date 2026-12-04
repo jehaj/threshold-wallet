@@ -61,7 +61,6 @@ impl Party {
         let box_k_prime = self.rand();
         // Step 2: convert k
         let group_box_k_prime = self.convert(&box_k_prime);
-        // TODO: Step 3: perform zero check
         self.outgoing.send(Msg::NonceShare(group_box_k_prime)).unwrap();
         let nonce_share_recv = self.incoming.recv().unwrap();
         let group_box_k_incoming = match nonce_share_recv {
