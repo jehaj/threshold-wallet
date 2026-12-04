@@ -4,7 +4,7 @@ use std::thread;
 use num_bigint::BigUint;
 use secp256k1::schnorr::Signature;
 use super::party::Party;
-use super::protocol::{sign, challenge_hash, ProtocolParams};
+use super::protocol::{sign, challenge_hash, Msg, ProtocolParams};
 
 fn protocol_params() -> ProtocolParams {
     ProtocolParams::new(
@@ -80,6 +80,55 @@ fn multiple_signs_are_different() {
     let r2 = &sig2.serialize()[..32];
     assert_ne!(r1, r2);
     assert_ne!(sig1, sig2);
+}
+
+#[test]
+fn rushing_adversary_forces_zero_secret_key() {
+    let p = protocol_params();
+    let (from_p2, to_p1) = mpsc::channel();
+    let (from_p1, to_p2) = mpsc::channel();
+    let p1 = Party::new(p, to_p1, from_p1);
+    // we act as p2
+
+    let h1 = thread::spawn(move || p1.run(b"HELLO WORLD"));
+
+    // Rushing adversary: wait for p1's key share, then negate it, so the
+    // shared key is the identity (sk = 0) and combine fails.
+    if let Ok(Msg::PkShare(share)) = to_p2.recv() {
+        let _ = from_p2.send(Msg::PkShare(share.negate()));
+    }
+
+    assert!(
+        h1.join().is_err(),
+        "p1 completed a signature although the shared key is the identity"
+    );
+}
+
+#[test]
+fn rushing_adversary_forces_identity_nonce() {
+    let p = protocol_params();
+    let (from_p2, to_p1) = mpsc::channel();
+    let (from_p1, to_p2) = mpsc::channel();
+    let p1 = Party::new(p, to_p1, from_p1);
+    // we act as p2
+
+    let h1 = thread::spawn(move || p1.run(b"HELLO WORLD"));
+
+    // Answer the key round honestly by forwarding p1's own share.
+    if let Ok(Msg::PkShare(share)) = to_p2.recv() {
+        let _ = from_p2.send(Msg::PkShare(share));
+    }
+
+    // Rushing adversary: wait for p1's nonce share, then negate it, so the
+    // combined nonce is the point at infinity and combine fails.
+    if let Ok(Msg::NonceShare(nonce)) = to_p2.recv() {
+        let _ = from_p2.send(Msg::NonceShare(nonce.negate()));
+    }
+
+    assert!(
+        h1.join().is_err(),
+        "p1 completed a signature although the combined nonce is the identity"
+    );
 }
 
 #[test]
