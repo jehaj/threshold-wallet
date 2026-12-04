@@ -36,8 +36,6 @@ impl Party {
     }
 
     pub fn run(&self, m: &[u8]) -> (Signature, XOnlyPublicKey) {
-        // TODO: Start by checking that sk is not zero
-
         // Compute the public key
         let pk_share = PublicKey::from_secret_key(&self.private_key_share);
 
@@ -47,6 +45,8 @@ impl Party {
             Msg::PkShare(p) => p,
             _ => panic!("expected PkShare"),
         };
+        // The combine function fails if the result is point at infinity i.e. the identity element
+        // this means it fails if the sk is equal to zero, which is the check needed.
         let pk = pk_share.combine(&pk_share_incoming).expect("invalid public key");
 
         // Compute the signature

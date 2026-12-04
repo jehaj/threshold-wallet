@@ -2,7 +2,7 @@ use std::sync::mpsc;
 use std::thread;
 
 use num_bigint::BigUint;
-
+use secp256k1::schnorr::Signature;
 use super::party::Party;
 use super::protocol::{sign, challenge_hash, ProtocolParams};
 
@@ -25,6 +25,61 @@ fn sign_then_verify() {
     // Then it should be valid
     sig.verify(m.as_bytes(), &pk).expect("Verify failed");
 
+}
+
+
+#[test]
+fn sign_then_verify_another() {
+    // given signatures on m and m'
+    let p = protocol_params();
+    let m = "HELLO WORLD";
+    let m_prime = "GOODBYE WORLD";
+
+    let (sig, pk) = sign(p.clone(), m);
+
+    // then it fails
+    assert!(sig.verify(m_prime.as_bytes(), &pk).is_err())
+}
+
+#[test]
+fn sign_then_verify_modified_signature() {
+    // given signatures on m
+    let p = protocol_params();
+    let m = "HELLO WORLD";
+
+    let (sig, pk) = sign(p.clone(), m);
+
+    // when the signature s is modified to s' by changing the last byte
+    let mut b = sig.to_byte_array();
+    b[63] ^= 1;
+    let sig1 = Signature::from_byte_array(b);
+
+    // then it fails
+    assert!(sig1.verify(m.as_bytes(), &pk).is_err())
+}
+
+#[test]
+fn sign_then_verify_wrong_public_key() {
+    let p = protocol_params();
+    let m = "HELLO WORLD";
+    let (sig, _pk1) = sign(p.clone(), m);
+    let (_sig2, pk2) = sign(p, m);
+
+    // then it fails
+    assert!(sig.verify(m.as_bytes(), &pk2).is_err())
+}
+
+#[test]
+fn multiple_signs_are_different() {
+    let p = protocol_params();
+    let m = "HELLO WORLD";
+    let (sig1, _pk1) = sign(p.clone(), m);
+    let (sig2, _pk2) = sign(p, m);
+
+    let r1 = &sig1.serialize()[..32];
+    let r2 = &sig2.serialize()[..32];
+    assert_ne!(r1, r2);
+    assert_ne!(sig1, sig2);
 }
 
 #[test]
