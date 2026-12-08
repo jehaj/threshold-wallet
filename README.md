@@ -46,3 +46,6 @@ cargo run
 ```sh
 cargo test
 ```
+
+Note the `simple_schnorr` tests use a toy group of order q = 17, so they
+can fail with probability 1/17. Just rerun if that happens.
